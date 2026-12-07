@@ -27,6 +27,8 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px;border
 <script src="q_part2.js"></script>
 <script src="q_part3.js"></script>
 <script src="q_part4.js"></script>
+<script src="q_prep.js"></script>
+<script src="q_modules.js"></script>
 <script>
 const S=JSON.parse(localStorage.getItem('cntStats')||'{"wrong":{},"seen":{},"right":{},"exams":[]}');
 const save=()=>localStorage.setItem('cntStats',JSON.stringify(S));
@@ -34,8 +36,8 @@ const app=document.getElementById('app');
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
 let st={};
 // 우선순위: 1순위 Actual Test(실제 시험 회상), 3순위 Quizlet, 4순위 AI 보충
-QUESTIONS.forEach(q=>{const s=q.src||'';q.p=s.startsWith('Recall')?1:s.startsWith('Quizlet')?3:4});
-const PL={1:['🥇 1순위 · Actual Test','#d4351c'],3:['🥉 3순위 · Quizlet','#7a4fd0'],4:['📎 4순위 · AI 보충','#6c7383']};
+QUESTIONS.forEach(q=>{const s=q.src||'';q.p=s.startsWith('Recall')?1:s.startsWith('Module')?2:s.startsWith('Quizlet')?3:4});
+const PL={1:['🥇 1순위 · Actual Test','#d4351c'],2:['🥈 2순위 · Module Quiz','#1a9b5c'],3:['🥉 3순위 · Quizlet','#7a4fd0'],4:['📎 4순위 · AI 보충','#6c7383']};
 const badge=q=>`<span class="cat" style="background:${PL[q.p][1]};color:#fff">${PL[q.p][0]}</span> `;
 const cntP=p=>QUESTIONS.filter(q=>q.p===p).length, wrP=p=>QUESTIONS.filter((q,i)=>q.p===p&&S.wrong[i]).length;
 
@@ -45,9 +47,10 @@ function menu(){
  app.innerHTML=`<h1>🩺 CNT Quiz App</h1><div class="sub">Clean Needle Technique · 총 ${n}문제 · 마스터 ${mast}/${n} · 오답노트 ${w}개${last?` · 최근 모의고사 ${last}%`:''}</div>
  <div class="menu">
  <button style="background:#d4351c" onclick="start('p',1)">🥇 1순위 · Actual Test 암기 (${cntP(1)})<small>실제 시험에 나온 문제 · 오답 ${wrP(1)}개 · 여기부터 완벽하게!</small></button>
- <button style="background:#7a4fd0" onclick="start('p',3)">🥉 3순위 · Quizlet (${cntP(3)})<small>Quizlet 문제 · 오답 ${wrP(3)}개</small></button>
+ <button style="background:#1a9b5c" onclick="start('p',2)">🥈 2순위 · Module Quiz & FAQ (${cntP(2)})<small>강의 모듈 퀴즈 (M2~M14 전체) + 공식 FAQ · 오답 ${wrP(2)}개</small></button>
+  <button style="background:#7a4fd0" onclick="start('p',3)">🥉 3순위 · Quizlet (${cntP(3)})<small>Quizlet 문제 · 오답 ${wrP(3)}개</small></button>
  <button class="d" onclick="start('p',4)">📎 4순위 · AI 보충 (${cntP(4)})<small>AI가 만든 일반 CNT 문제 · 오답 ${wrP(4)}개</small></button>
- <button onclick="start('practice')">📘 전체 연습 (1순위 → 3순위 → 4순위 순서)<small>문제를 풀 때마다 정답과 영어/한국어 설명이 바로 나와요</small></button>
+ <button onclick="start('practice')">📘 전체 연습 (1순위 → 2순위 → 3순위 → 4순위 순서)<small>문제를 풀 때마다 정답과 영어/한국어 설명이 바로 나와요</small></button>
  <button class="o" onclick="start('exam')">📝 실전 모의고사 (Exam Mode)<small>시험처럼 영어로만 · 랜덤 50문제 (Actual Test 전부 포함) · 타이머 · 70% 이상 합격</small></button>
  <button class="r" onclick="start('wrong')" ${w?'':'disabled style="opacity:.5"'}>❌ 오답 집중 (Wrong Only · ${w})<small>틀린 문제만 반복 (1순위 먼저). 2번 연속 맞으면 오답노트에서 빠져요</small></button>
  <button class="g" onclick="catMenu()">📂 카테고리별 연습<small>약한 단원만 골라서 풀기</small></button>
@@ -66,7 +69,7 @@ function start(mode,cat){
  else if(mode==='cat')ids=shuffle(ids.filter(i=>QUESTIONS[i].c===cat));
  else if(mode==='p')ids=shuffle(ids.filter(i=>QUESTIONS[i].p===+cat)).sort((a,b)=>(S.wrong[b]?1:0)-(S.wrong[a]?1:0));
  else if(mode==='practice')ids=shuffle(ids).sort((a,b)=>byP(a,b)||((S.wrong[b]?1:0)-(S.wrong[a]?1:0)));
- else if(mode==='exam'){const a1=ids.filter(i=>QUESTIONS[i].p===1),rest=shuffle(ids.filter(i=>QUESTIONS[i].p!==1));ids=shuffle(a1.concat(rest.slice(0,Math.max(0,50-a1.length))))}
+ else if(mode==='exam'){const isPrep=i=>(QUESTIONS[i].src||'').startsWith('Recall-Prep');const a1=ids.filter(i=>QUESTIONS[i].p===1&&!isPrep(i)).concat(shuffle(ids.filter(isPrep)).slice(0,15)),rest=shuffle(ids.filter(i=>QUESTIONS[i].p!==1));ids=shuffle(a1.concat(rest.slice(0,Math.max(0,50-a1.length))))}
  st={mode,cat,ids,i:0,score:0,ans:[],t0:Date.now(),
    perm:ids.map(id=>shuffle(QUESTIONS[id].o.map((_,j)=>j)))};
  if(mode==='exam'){st.limit=ids.length*72;st.timer=setInterval(tick,1000)}
